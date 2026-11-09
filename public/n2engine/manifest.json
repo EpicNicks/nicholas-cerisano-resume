@@ -4,34 +4,34 @@
   "precompressed": true,
   "files": {
     "index.data": {
-      "raw": 92210,
-      "sha256": "2f318baed0be63aca297b4215d01813e0d46fc0a01d26cfa64942ece8eb21f34",
-      "gzip": 22986,
-      "brotli": 19418
+      "raw": 92490,
+      "sha256": "a4e9d1099ab0d6c1a947a92475148d9fcd143094d080f3b0c287e07d533a682d",
+      "gzip": 23119,
+      "brotli": 19537
     },
     "index.html": {
-      "raw": 5319,
-      "sha256": "6af2c78f4c64e8749412c7ca8d0e0213524c3dec83b398a6d1aa4a4d8d306b38",
-      "gzip": 2404,
-      "brotli": 1966
+      "raw": 5339,
+      "sha256": "22ecb76c213f6222ff1b2c4cc0406b8feb70db7b04e7742ddf78bbfbbb53514c",
+      "gzip": 2414,
+      "brotli": 1984
     },
     "index.js": {
-      "raw": 164345,
-      "sha256": "9f93f4ba1fc1d761987e53baab56174dfc2e2dc306ef30a2029a258716850be0",
-      "gzip": 41353,
-      "brotli": 36223
+      "raw": 166633,
+      "sha256": "ea4118ee9f4b255079023649d3865a6bc23762d52c08e996e9fe6684c890503e",
+      "gzip": 41605,
+      "brotli": 36437
     },
     "index.wasm": {
-      "raw": 7121224,
-      "sha256": "8a63deb64c54ffd115eb42b8ebc99ecb572270256656f2dffd5778cbaae101d0",
-      "gzip": 2292682,
-      "brotli": 1612860
+      "raw": 8207634,
+      "sha256": "ffaaf834b7f4d41b8ca15c9ce90c6329f49420cd9078a27c1c9cb17de8742351",
+      "gzip": 2727750,
+      "brotli": 1920119
     },
     "n2-loader.js": {
-      "raw": 32049,
-      "sha256": "d3622c6c8a4874ba6a4b871bf25923683cc1710fcda5474d87913c440de9e948",
-      "gzip": 9520,
-      "brotli": 8287
+      "raw": 31756,
+      "sha256": "13cd12305c79d19cb50fbca072833fa010da3fbd021b01152da8603ee3191b5b",
+      "gzip": 9601,
+      "brotli": 8383
     }
   }
 }

@@ -444,7 +444,8 @@
 --   7 Screen UI     a screen-space Canvas on the right of the window (shown only here, or with U): a sprite Image,
 --                   UIText alignment and wrapping, Buttons with a counter
 -- and four demo stations after them, on keys 8, 9, 0 and - (scripts/DemoStations.lua):
---   8 Particles     a water fountain, a sand burst and a smoke column, with the active backend on each sign
+--   8 Particles     a water fountain, a sand burst and a smoke column, with the active backend on each sign (Auto:
+--                   PhysX GPU on a CUDA desktop, WebGPU compute in a browser on the WebGPU renderer, else CPU)
 --   9 World canvas  a world-space panel whose buttons sit behind a trigger volume and behind a solid collider
 --  10 Text passes   TextRenderer:AddEffectPass: outline, shadow, glow, and pass order before and after
 --  11 Soft bodies   SoftBody: cubes of three stiffnesses, two dampings and a robot body dropped on a floor, with the
@@ -882,7 +883,7 @@ do
     local x0 = Emitters.CENTER_X
     DemoTitle(1, Vector3(x0 - 8.0, 6.9, 0.0))
     -- What the keys do and which backend is asked for; ParticleStation.lua rewrites it
-    WorldText("Particles Info", "B burst   P play / stop   C clear   K backend: Auto, CPU, PhysX",
+    WorldText("Particles Info", "B burst   P play / stop   C clear   K backend: Auto, CPU, PhysX, WebGPU",
         Vector3(x0 - 8.0, 6.2, 0.0), 0.2, CAPTION)
     local ground = ColouredCube("Particles Ground", Color.new(0.35, 0.35, 0.4, 1.0),
         Vector3(x0, Emitters.GROUND_Y - 0.17, 0.0), Vector3(17.0, 0.3, 3.0))
@@ -1008,7 +1009,7 @@ do
     local x0 = SoftBodies.CENTER_X
     DemoTitle(4, Vector3(x0 - 9.0, 8.2, 0.0))
     -- What the keys do and which backend is asked for; SoftBodyStation.lua rewrites it
-    WorldText("Soft Bodies Info", "R drop again   J backend: Auto, CPU, PhysX   V push up",
+    WorldText("Soft Bodies Info", "R drop again   J backend: Auto, CPU, PhysX, WebGPU   V push up",
         Vector3(x0 - 9.0, 7.5, 0.0), 0.2, CAPTION)
     -- The floor top is the plane the CPU backend rests on (SetGround); the PhysX backend collides with the scene's
     -- colliders instead, so the floor is a static collider too
@@ -1193,9 +1194,9 @@ return {
         key = "Key8",
         camera = Vector3(120.0, 1.6, 16.0),
         look = "Three ParticleSystems: a blue water fountain, a sand burst that lands and lies on the ground, a grey "
-            .. "smoke column that rises. Each sign says which backend it asked for and which is RUNNING (CPU, or PhysX "
-            .. "GPU) and its live particle count. B: burst. P: play / stop. C: clear. K: backend Auto, CPU, PhysX. "
-            .. "PhysX with no GPU particle backend runs on the CPU, and the sign says so.",
+            .. "smoke column that rises. Each sign says which backend it asked for and which is RUNNING (CPU, PhysX "
+            .. "GPU or WebGPU compute) and its live particle count. B: burst. P: play / stop. C: clear. K: backend "
+            .. "Auto, CPU, PhysX, WebGPU. A GPU backend that is not there runs on the CPU, and the sign says so.",
     },
     {
         name = "World canvas and colliders",
@@ -1221,22 +1222,24 @@ return {
         key = "Minus",
         camera = Vector3(210.0, 1.6, 19.0),
         look = "SoftBody: cubes of 1e4, 1e5 and 1e6 Pa (soft squashes most), two spheres (damping 0.1, 3) and a "
-            .. "robot body drop and wobble. Each sign says which backend it asked for and which is RUNNING (CPU or "
-            .. "PhysX GPU). R: drop again. J: backend Auto, CPU, PhysX. V: push up. PhysX with no GPU soft-body "
-            .. "backend runs on the CPU, and the sign says so.",
+            .. "robot body drop and wobble. Each sign says which backend it asked for and which is RUNNING (CPU, "
+            .. "PhysX GPU or WebGPU compute). R: drop again. J: backend Auto, CPU, PhysX, WebGPU. V: push up. A GPU "
+            .. "backend that is not there runs on the CPU, and the sign says so.",
     },
 }
 -- The particle station's emitters (scene.lua builds them, ParticleStation.lua rebuilds them when the backend changes:
 -- the backend is read when a system starts, so a new backend means a new system). Water, sand and smoke are tuned
 -- with the ParticleSystem fields (rate, shape, speed, size, colour, gravity scale, drag, the ground plane) for the CPU
--- backend, and with pbdMaterial (Water, Sand, Smoke: the PBD preset the PhysX GPU backend uses; the CPU ignores it).
+-- backend, and with pbdMaterial (Water, Sand, Smoke: the PBD preset the PhysX GPU and WebGPU backends use; the CPU
+-- ignores it). The WebGPU backend also keeps to the ground plane, so the same SetGround serves it.
 
 local Emitters = {}
 
 Emitters.CENTER_X = 120.0
 Emitters.GROUND_Y = -1.9
--- What K cycles through, as ParticleSystem:SetBackend names them
-Emitters.BACKENDS = { "Auto", "CPU", "PhysX" }
+-- What K cycles through, as ParticleSystem:SetBackend names them. Auto is resolved at runtime: PhysX GPU on a desktop
+-- with CUDA, WebGPU compute in a browser running the WebGPU renderer, else CPU (project.n2proj sets physics.gpu auto)
+Emitters.BACKENDS = { "Auto", "CPU", "PhysX", "WebGPU" }
 
 Emitters.Specs = {
     {
@@ -1330,7 +1333,7 @@ end
 
 return Emitters
 -- The particle station's behaviour (demo station 8): keys B (burst), P (play / stop), C (clear) and K (cycle the
--- requested backend Auto -> CPU -> PhysX) act only while the camera is at the station, and the signs above the emitters
+-- requested backend Auto -> CPU -> PhysX -> WebGPU) act only while the camera is at the station, and the signs above the emitters
 -- show live which backend each ParticleSystem asked for, which is RUNNING and how many particles are alive.
 -- Changing the backend replaces the emitters, since a system reads its backend when it starts.
 
@@ -1360,8 +1363,10 @@ local function Running(asked, active)
         return "starting"
     elseif active == "PhysX" then
         return "PhysX GPU"
-    elseif asked == "PhysX" then
-        return "CPU (PhysX asked: fell back)"
+    elseif active == "WebGPU" then
+        return "WebGPU compute"
+    elseif asked == "PhysX" or asked == "WebGPU" then
+        return "CPU (" .. asked .. " asked: fell back)"
     end
     return "CPU"
 end
@@ -1481,7 +1486,7 @@ function ParticleStation:OnUpdate()
     local fellBack = false
     for _, item in ipairs(self:Items()) do
         local active = item.ps:GetActiveBackend()
-        if asked == "PhysX" and active ~= nil and active ~= "PhysX" then
+        if (asked == "PhysX" or asked == "WebGPU") and active ~= nil and active ~= asked then
             fellBack = true
         end
         local text = string.format("asked: %s\nrunning: %s\nalive: %d", asked, Running(asked, active),
@@ -1494,11 +1499,14 @@ function ParticleStation:OnUpdate()
 
     if self.info ~= nil then
         local text = string.format("Physics.IsGpuAvailable(): %s   backend asked: %s\n"
-            .. "B burst   P play / stop   C clear   K backend: Auto, CPU, PhysX",
+            .. "B burst   P play / stop   C clear   K backend: Auto, CPU, PhysX, WebGPU",
             tostring(Physics.IsGpuAvailable()), asked)
-        if fellBack then
+        if fellBack and asked == "PhysX" then
             text = text .. "\nPhysX asked but CPU is running: no GPU particle backend here (the log has one warning "
                 .. "per emitter)."
+        elseif fellBack then
+            text = text .. "\nWebGPU asked but CPU is running: the renderer is not WebGPU (run the web build with the "
+                .. "WebGPU renderer; the log has one warning per emitter)."
         end
         if text ~= self.infoText then
             self.infoText = text
@@ -1752,15 +1760,16 @@ return {
 -- The soft-body station's bodies (scene.lua builds them, SoftBodyStation.lua rebuilds them when the backend changes:
 -- a SoftBody reads its backend and resolution when it starts, so a new backend means a new body). Each is a
 -- MeshRenderer plus a SoftBody on one object, with no Rigidbody. The CPU backend collides only with the plane
--- y = FLOOR_TOP (SetGround); the PhysX backend collides with the scene's colliders, so scene.lua gives the floor a
--- static BoxCollider at the same height.
+-- y = FLOOR_TOP (SetGround), and so does the WebGPU backend; the PhysX backend collides with the scene's colliders, so
+-- scene.lua gives the floor a static BoxCollider at the same height.
 
 local SoftBodies = {}
 
 SoftBodies.CENTER_X = 210.0
 SoftBodies.FLOOR_TOP = -1.9
--- What J cycles through, as SoftBody:SetBackend names them
-SoftBodies.BACKENDS = { "Auto", "CPU", "PhysX" }
+-- What J cycles through, as SoftBody:SetBackend names them. Auto is resolved at runtime: PhysX GPU on a desktop with
+-- CUDA, WebGPU compute in a browser running the WebGPU renderer, else CPU (project.n2proj sets physics.gpu auto)
+SoftBodies.BACKENDS = { "Auto", "CPU", "PhysX", "WebGPU" }
 
 local ROBOT = "res://models/smoke_robot.gltf"
 local TILT = Quaternion.FromEulerAngles(0.35, 0.0, 0.3) -- the cubes land on a corner, all the same way
@@ -1827,7 +1836,7 @@ end
 
 return SoftBodies
 -- The soft-body station's behaviour (demo station 11, key Minus): keys R (drop every body again), J (cycle the
--- requested backend Auto -> CPU -> PhysX) and V (push every body upwards) act only while the camera is at the station,
+-- requested backend Auto -> CPU -> PhysX -> WebGPU) and V (push every body upwards) act only while the camera is at the station,
 -- and the signs under the bodies' titles show live which backend each SoftBody asked for and which is RUNNING.
 -- Changing the backend replaces the bodies, since a SoftBody reads its backend only when it starts.
 
@@ -1860,8 +1869,10 @@ local function Running(asked, active, age)
         return age < START_SECONDS and "starting" or "inert"
     elseif active == "PhysX" then
         return "PhysX GPU"
-    elseif asked == "PhysX" then
-        return "CPU (PhysX asked: fell back)"
+    elseif active == "WebGPU" then
+        return "WebGPU compute"
+    elseif asked == "PhysX" or asked == "WebGPU" then
+        return "CPU (" .. asked .. " asked: fell back)"
     end
     return "CPU"
 end
@@ -1971,7 +1982,7 @@ function SoftBodyStation:OnUpdate()
     local fellBack = false
     for _, item in ipairs(self:Items()) do
         local active = item.body:GetActiveBackendName()
-        if asked == "PhysX" and active == "CPU" then
+        if (asked == "PhysX" or asked == "WebGPU") and active == "CPU" then
             fellBack = true
         end
         local text = string.format("asked: %s\nrunning: %s", asked, Running(asked, active, self.clock - item.created))
@@ -1983,11 +1994,14 @@ function SoftBodyStation:OnUpdate()
 
     if self.info ~= nil then
         local text = string.format("Physics.IsGpuAvailable(): %s   backend asked: %s\n"
-            .. "R drop again   J backend: Auto, CPU, PhysX   V push up",
+            .. "R drop again   J backend: Auto, CPU, PhysX, WebGPU   V push up",
             tostring(Physics.IsGpuAvailable()), asked)
-        if fellBack then
+        if fellBack and asked == "PhysX" then
             text = text .. "\nPhysX asked but CPU is running: there is no PhysX GPU soft-body backend here (the log "
                 .. "has one warning per body)."
+        elseif fellBack then
+            text = text .. "\nWebGPU asked but CPU is running: the renderer is not WebGPU (run the web build with the "
+                .. "WebGPU renderer; the log has one warning per body)."
         end
         if text ~= self.infoText then
             self.infoText = text
@@ -2253,6 +2267,10 @@ a91    IEND®B`‚‰PNG
   "name": "lua_project",
   "projectId": "a01472da-2084-4520-94d2-834aa42201d3",
   "scenes": [],
-  "settings": {},
+  "settings": {
+    "physics": {
+      "gpu": "auto"
+    }
+  },
   "startupScene": ""
 }
